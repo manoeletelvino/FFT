@@ -57,6 +57,46 @@ tipo_regressao = st.sidebar.selectbox(
     ["1 - Linear", "2 - Exponencial", "3 - Potência", "4 - Logarítmica", "5 - Quadrática"]
 )
 
+st.sidebar.header("Aparência dos Gráficos")
+tam_fonte = st.sidebar.slider("Tamanho da Fonte (px)", min_value=10, max_value=28, value=16, step=1)
+
+# Aplica globalmente no Matplotlib (Gráfico de Dispersão)
+plt.rcParams.update({
+    "font.size": tam_fonte,
+    "axes.titlesize": tam_fonte + 2,
+    "axes.labelsize": tam_fonte,
+    "xtick.labelsize": max(tam_fonte - 1, 8),
+    "ytick.labelsize": max(tam_fonte - 1, 8),
+    "legend.fontsize": max(tam_fonte - 1, 8),
+})
+
+# Função auxiliar para padronizar fontes nos gráficos Plotly
+def aplicar_fonte_plotly(fig, tamanho, is_3d=False):
+    fig.update_layout(
+        font=dict(size=tamanho),
+        title_font_size=tamanho + 3,
+        legend_font_size=max(tamanho - 1, 8),
+    )
+    if is_3d:
+        fig.update_scenes(
+            xaxis_title_font_size=tamanho,
+            yaxis_title_font_size=tamanho,
+            zaxis_title_font_size=tamanho,
+            xaxis_tickfont_size=max(tamanho - 2, 8),
+            yaxis_tickfont_size=max(tamanho - 2, 8),
+            zaxis_tickfont_size=max(tamanho - 2, 8),
+        )
+    else:
+        fig.update_xaxes(
+            title_font_size=tamanho + 1,
+            tickfont_size=max(tamanho - 1, 8),
+        )
+        fig.update_yaxes(
+            title_font_size=tamanho + 1,
+            tickfont_size=max(tamanho - 1, 8),
+        )
+    return fig
+
 # ==========================================
 # 2. UPLOAD E CONFIGURAÇÃO DINÂMICA
 # ==========================================
@@ -226,6 +266,7 @@ if arquivos_up:
     if vis_tempo or vis_fft or vis_hilbert:
         st.header("Análise Específica por Arquivo")
         abas = st.tabs(list(dados_arquivos.keys()))
+        folga_x = (x_max - x_min) * 0.015
 
         for idx, (nome_arq, dados) in enumerate(dados_arquivos.items()):
             with abas[idx]:
@@ -242,11 +283,12 @@ if arquivos_up:
                         xaxis_title="Tempo (s)",
                         yaxis_title="Amplitude (g)",
                         hovermode="x unified",
-                        height=350,
-                        margin=dict(l=0, r=0, t=40, b=0)
+                        height=420,
+                        margin=dict(l=10, r=40, t=60, b=10)
                     )
                     if ativar_zoom_y:
                         fig_t.update_yaxes(range=[y_min, y_max])
+                    aplicar_fonte_plotly(fig_t, tam_fonte)
                     st.plotly_chart(fig_t, use_container_width=True, key=f"t_{idx}_{nome_arq}")
 
                 if vis_fft:
@@ -255,21 +297,19 @@ if arquivos_up:
                         x=dados['freqs'], y=dados['amp_bruta'], mode='lines',
                         name='FFT Bruta', line=dict(color='blue', width=1.5)
                     ))
-                    fig_f.add_trace(go.Scatter(
-                        x=[dados['f_pico']], y=[dados['amp_pico']], mode='markers',
-                        name='Pico Falha', marker=dict(color='red', size=8, symbol='x')
-                    ))
                     fig_f.update_layout(
                         title="FFT Principal do Sinal",
                         xaxis_title="Frequência (Hz)",
                         yaxis_title="Amplitude (g)",
+                        showlegend=False,
                         hovermode="x unified",
-                        xaxis=dict(range=[x_min, x_max]),
-                        height=350,
-                        margin=dict(l=0, r=0, t=40, b=0)
+                        xaxis=dict(range=[x_min, x_max + folga_x]),
+                        height=420,
+                        margin=dict(l=10, r=40, t=60, b=10)
                     )
                     if ativar_zoom_y:
                         fig_f.update_yaxes(range=[y_min, y_max])
+                    aplicar_fonte_plotly(fig_f, tam_fonte)
                     st.plotly_chart(fig_f, use_container_width=True, key=f"f_{idx}_{nome_arq}")
 
                 if vis_hilbert:
@@ -283,12 +323,13 @@ if arquivos_up:
                         xaxis_title="Frequência (Hz)",
                         yaxis_title="Amplitude (g)",
                         hovermode="x unified",
-                        xaxis=dict(range=[x_min, x_max]),
-                        height=350,
-                        margin=dict(l=0, r=0, t=40, b=0)
+                        xaxis=dict(range=[x_min, x_max + folga_x]),
+                        height=420,
+                        margin=dict(l=10, r=40, t=60, b=10)
                     )
                     if ativar_zoom_y:
                         fig_h.update_yaxes(range=[y_min, y_max])
+                    aplicar_fonte_plotly(fig_h, tam_fonte)
                     st.plotly_chart(fig_h, use_container_width=True, key=f"h_{idx}_{nome_arq}")
 
     if vis_waterfall and len(dados_waterfall) > 1:
@@ -312,9 +353,10 @@ if arquivos_up:
                 zaxis_title="Amplitude (g)",
                 camera=dict(eye=dict(x=-1.5, y=-1.5, z=1.2))
             ),
-            margin=dict(l=0, r=0, t=30, b=0),
-            height=600
+            margin=dict(l=0, r=0, t=50, b=0),
+            height=650
         )
+        aplicar_fonte_plotly(fig_wf, tam_fonte, is_3d=True)
         st.plotly_chart(fig_wf, use_container_width=True, key="waterfall_principal")
 
     if vis_dispersao and resultados_picos:
@@ -341,6 +383,7 @@ if arquivos_up:
         handles, labels = ax_t3.get_legend_handles_labels()
         by_label = dict(zip(labels, handles))
         ax_t3.legend(by_label.values(), by_label.keys())
+        fig_t3.tight_layout()
         st.pyplot(fig_t3)
 
     if vis_mmq and resultados_picos:
@@ -504,8 +547,11 @@ if arquivos_up:
                     ),
                     xaxis_title="Severidade (in)",
                     yaxis_title="Amplitude (g)",
-                    hovermode="x unified"
+                    hovermode="x unified",
+                    height=460,
+                    margin=dict(t=70)
                 )
+                aplicar_fonte_plotly(fig_reg, tam_fonte)
                 st.plotly_chart(fig_reg, use_container_width=True, key="grafico_regressao_mmq")
 
             # 2) Tabela comparativa + Gráfico sobreposto dos 4 modelos do artigo
@@ -556,8 +602,11 @@ if arquivos_up:
                     title="Comparação dos Modelos de Ajuste por MMQ (Escala Original)",
                     xaxis_title="Severidade (in)",
                     yaxis_title="Amplitude (g)",
-                    hovermode="x unified"
+                    hovermode="x unified",
+                    height=480,
+                    margin=dict(t=70)
                 )
+                aplicar_fonte_plotly(fig_comp, tam_fonte)
                 st.plotly_chart(fig_comp, use_container_width=True, key="grafico_comparativo_mmq")
         else:
             st.warning("É necessário pelo menos dois pontos com valores distintos de Severidade_X para ajustar as curvas.")
